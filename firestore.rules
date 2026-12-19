@@ -1,0 +1,191 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Security Primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSafeUrl(url) {
+      return url is string && url.size() <= 500 && (
+        url == '' ||
+        url.matches('^https://[^\\s]+$') ||
+        url.matches('^/[^\\s/][^\\s]*$')
+      );
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'fycshf257@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['role', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['role', 'email', 'createdAt']) &&
+        data.role == 'admin' &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'title', 'slug', 'excerpt', 'content', 'category', 'authorName',
+          'coverImage', 'coverImageAlt', 'readTimeMinutes', 'status',
+          'metaTitle', 'metaDescription', 'focusKeyword', 'canonicalUrl',
+          'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'slug', 'excerpt', 'content', 'category', 'authorName',
+          'coverImage', 'coverImageAlt', 'readTimeMinutes', 'status',
+          'metaTitle', 'metaDescription', 'focusKeyword', 'canonicalUrl',
+          'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 &&
+          data.slug.matches('^[^\\s/?#%]+$') &&
+        data.excerpt is string && data.excerpt.size() >= 10 && data.excerpt.size() <= 320 &&
+        data.content is string && data.content.size() >= 20 && data.content.size() <= 25000 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        isSafeUrl(data.coverImage) &&
+        data.coverImageAlt is string && data.coverImageAlt.size() <= 180 &&
+        data.readTimeMinutes is number && data.readTimeMinutes >= 1 && data.readTimeMinutes <= 60 &&
+        data.status in ['published', 'draft'] &&
+        data.metaTitle is string && data.metaTitle.size() <= 120 &&
+        data.metaDescription is string && data.metaDescription.size() <= 220 &&
+        data.focusKeyword is string && data.focusKeyword.size() <= 80 &&
+        data.canonicalUrl is string && data.canonicalUrl.size() <= 300 &&
+          (data.canonicalUrl == '' || data.canonicalUrl.matches('^https://[^\\s]+$')) &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'brandName', 'siteDescription', 'phoneDisplay', 'whatsappNumber',
+          'email', 'workingHours', 'coverageStatement', 'faviconUrl',
+          'ogImageUrl', 'seoTitle', 'seoDescription', 'googleSiteVerification',
+          'ga4MeasurementId', 'googleAdsId', 'googleAdsConversionLabel', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'brandName', 'siteDescription', 'phoneDisplay', 'whatsappNumber',
+          'email', 'workingHours', 'coverageStatement', 'faviconUrl',
+          'ogImageUrl', 'seoTitle', 'seoDescription', 'googleSiteVerification',
+          'ga4MeasurementId', 'googleAdsId', 'googleAdsConversionLabel', 'updatedAt'
+        ]) &&
+        data.brandName is string && data.brandName.size() >= 2 && data.brandName.size() <= 80 &&
+        data.siteDescription is string && data.siteDescription.size() >= 10 && data.siteDescription.size() <= 320 &&
+        data.phoneDisplay is string && data.phoneDisplay.size() >= 7 && data.phoneDisplay.size() <= 24 &&
+        data.whatsappNumber is string && data.whatsappNumber.matches('^[0-9]{9,15}$') &&
+        data.email is string && data.email.size() <= 120 &&
+        data.workingHours is string && data.workingHours.size() <= 100 &&
+        data.coverageStatement is string && data.coverageStatement.size() <= 120 &&
+        isSafeUrl(data.faviconUrl) &&
+        isSafeUrl(data.ogImageUrl) &&
+        data.seoTitle is string && data.seoTitle.size() >= 5 && data.seoTitle.size() <= 120 &&
+        data.seoDescription is string && data.seoDescription.size() >= 10 && data.seoDescription.size() <= 260 &&
+        data.googleSiteVerification is string && data.googleSiteVerification.size() <= 120 &&
+          data.googleSiteVerification.matches('^[a-zA-Z0-9_\\-]*$') &&
+        data.ga4MeasurementId is string && data.ga4MeasurementId.size() <= 32 &&
+          data.ga4MeasurementId.matches('^(|G-[A-Z0-9]{6,14})$') &&
+        data.googleAdsId is string && data.googleAdsId.size() <= 32 &&
+          data.googleAdsId.matches('^(|AW-[0-9]{6,14})$') &&
+        data.googleAdsConversionLabel is string && data.googleAdsConversionLabel.size() <= 64 &&
+          data.googleAdsConversionLabel.matches('^[a-zA-Z0-9_\\-]*$') &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---- Admins Collection (Strict Admin-Only) ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (
+        (isSignedIn() && request.auth.uid == uid) || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(uid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // ---- Articles Collection (Published public read, Admin-only write/drafts) ----
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (
+        existing().status == 'published' || isAdmin()
+      );
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        isSignedIn() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'excerpt', 'content', 'category', 'authorName',
+          'coverImage', 'coverImageAlt', 'readTimeMinutes', 'status',
+          'metaTitle', 'metaDescription', 'focusKeyword', 'canonicalUrl',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // ---- Site Settings Collection (/settings/site public read, Admin-only write) ----
+    match /settings/{settingId} {
+      allow get: if settingId == 'site';
+      allow list: if false;
+      allow create: if settingId == 'site' &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if settingId == 'site' &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'siteDescription', 'phoneDisplay', 'whatsappNumber',
+          'email', 'workingHours', 'coverageStatement', 'faviconUrl',
+          'ogImageUrl', 'seoTitle', 'seoDescription', 'googleSiteVerification',
+          'ga4MeasurementId', 'googleAdsId', 'googleAdsConversionLabel', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator account granted full access to articles and site settings.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Explicit administrator role."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified administrator email address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["role", "email", "createdAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "SEO-optimized Arabic blog article about cleaning services in Dammam and Khobar.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "pattern": "^[^\\s/?#%]+$"
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 320
+        },
+        "content": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 25000
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "coverImageAlt": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "readTimeMinutes": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "metaTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "metaDescription": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "focusKeyword": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "canonicalUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "excerpt",
+        "content",
+        "category",
+        "authorName",
+        "coverImage",
+        "coverImageAlt",
+        "readTimeMinutes",
+        "status",
+        "metaTitle",
+        "metaDescription",
+        "focusKeyword",
+        "canonicalUrl",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global site identity, contact info, SEO defaults, favicon, and Google integrations.",
+      "type": "object",
+      "properties": {
+        "brandName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "siteDescription": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 320
+        },
+        "phoneDisplay": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 20,
+          "pattern": "^[0-9]{9,15}$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "workingHours": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "coverageStatement": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "faviconUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "ogImageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "seoTitle": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "seoDescription": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 260
+        },
+        "googleSiteVerification": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "ga4MeasurementId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(|G-[A-Z0-9]{6,14})$"
+        },
+        "googleAdsId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(|AW-[0-9]{6,14})$"
+        },
+        "googleAdsConversionLabel": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "brandName",
+        "siteDescription",
+        "phoneDisplay",
+        "whatsappNumber",
+        "email",
+        "workingHours",
+        "coverageStatement",
+        "faviconUrl",
+        "ogImageUrl",
+        "seoTitle",
+        "seoDescription",
+        "googleSiteVerification",
+        "ga4MeasurementId",
+        "googleAdsId",
+        "googleAdsConversionLabel",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator registry used by Firestore RBAC rules."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Publicly readable published articles and admin-only drafts/mutations."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public site configuration document at /settings/site, editable only by verified admins."
+    }
+  }
+}

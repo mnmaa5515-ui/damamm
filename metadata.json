@@ -1,0 +1,6 @@
+{
+  "name": "كلين الدمام والخبر — خدمات التنظيف المتكاملة",
+  "description": "شركة تنظيف منازل وفلل وشقق وغسيل كنب ومجالس وخزانات وتسليك مجاري — نخدم الدمام والخبر فقط بسرعة وصول خلال ساعتين وضمان جودة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
