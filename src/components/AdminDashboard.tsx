@@ -1,5 +1,13 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import {
+  User,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import {
   ArrowRight,
   Check,
   Copy,
@@ -12,33 +20,33 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Mail,
   Pencil,
   Plus,
+  RefreshCw,
   Save,
   Settings,
   Shield,
   Trash2,
-  User,
 } from 'lucide-react';
 import {
+  AdminRecord,
   ArticleRecord,
   PRESET_IMAGES,
   SEED_ARTICLES,
   SiteSettings,
 } from '../data/siteData';
+import { INITIAL_ADMIN_EMAIL, auth } from '../lib/firebase';
 import {
-  apiDeleteArticle,
-  apiFetchAdminArticles,
-  apiSaveArticle,
-  apiSaveSiteSettings,
-  apiSeedArticles,
-  changeAdminCredentials,
-  fetchAdminAuthStatus,
-  fetchCurrentAdmin,
-  loginAdmin,
-  logoutAdmin,
-  setupInitialAdmin,
-} from '../lib/adminApi';
+  addAdminUser,
+  checkIsAdmin,
+  fetchAdminUsers,
+  fetchAllArticlesForAdmin,
+  removeAdminUser,
+  removeArticle,
+  saveArticle,
+  saveSiteSettings,
+} from '../lib/repository';
 import {
   generateRobotsTxt,
   generateSitemapXml,
@@ -53,7 +61,7 @@ import {
   articleToFormData,
 } from './AdminArticleEditor';
 
-type DashboardTab = 'articles' | 'settings' | 'google' | 'account';
+type DashboardTab = 'articles' | 'settings' | 'google' | 'admins';
 
 interface AdminDashboardProps {
   settings: SiteSettings;
@@ -61,6 +69,29 @@ interface AdminDashboardProps {
   onSettingsUpdated: (next: SiteSettings) => void;
   onArticlesUpdated: () => void;
   onOpenPublicArticle: (article: ArticleRecord) => void;
+}
+
+function mapFirebaseAuthError(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+    case 'auth/invalid-email':
+      return 'صيغة البريد الإلكتروني غير صحيحة.';
+    case 'auth/too-many-requests':
+      return 'تم حظر المحاولات مؤقتاً بسبب تكرار الخطأ. حاول بعد قليل.';
+    case 'auth/operation-not-allowed':
+      return 'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل بعد في Firebase Console (Authentication → Sign-in method → Email/Password).';
+    case 'auth/user-disabled':
+      return 'تم تعطيل هذا الحساب من لوحة Firebase.';
+    default:
+      return 'تعذر تسجيل الدخول عبر Firebase. تأكد من صحة البيانات وإعدادات الاتصال.';
+  }
 }
 
 export function AdminDashboard({
@@ -71,23 +102,16 @@ export function AdminDashboard({
   onOpenPublicArticle,
 }: AdminDashboardProps) {
   const [authReady, setAuthReady] = useState(false);
-  const [adminUsername, setAdminUsername] = useState<string | null>(null);
-  const [envConfigured, setEnvConfigured] = useState(false);
-  const [setupRequired, setSetupRequired] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [checkingRole, setCheckingRole] = useState(false);
 
-  // Login / First-run setup form state
-  const [usernameInput, setUsernameInput] = useState('');
+  const [emailInput, setEmailInput] = useState(INITIAL_ADMIN_EMAIL);
   const [passwordInput, setPasswordInput] = useState('');
-  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState('');
-
-  // Account password change state
-  const [credUsername, setCredUsername] = useState('');
-  const [currentPass, setCurrentPass] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [confirmNewPass, setConfirmNewPass] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
 
   const [tab, setTab] = useState<DashboardTab>('articles');
   const [articles, setArticles] = useState<ArticleRecord[]>([]);
@@ -102,17 +126,14 @@ export function AdminDashboard({
   );
 
   const [settingsForm, setSettingsForm] = useState<SiteSettings>(settings);
+  const [admins, setAdmins] = useState<AdminRecord[]>([]);
+  const [newAdminUid, setNewAdminUid] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
 
   useEffect(() => {
     setSettingsForm(settings);
   }, [settings]);
-
-  useEffect(() => {
-    if (adminUsername) {
-      setCredUsername(adminUsername);
-    }
-  }, [adminUsername]);
 
   const showToast = (type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
@@ -121,135 +142,147 @@ export function AdminDashboard({
     }, 3500);
   };
 
-  const refreshAuthState = useCallback(async () => {
-    try {
-      const [status, current] = await Promise.all([
-        fetchAdminAuthStatus(),
-        fetchCurrentAdmin(),
-      ]);
-      setEnvConfigured(status.envConfigured);
-      setSetupRequired(status.setupRequired);
-      if (status.setupRequired && status.defaultUsername && !usernameInput) {
-        setUsernameInput(status.defaultUsername);
-      }
-      if (current) {
-        setAdminUsername(current.username);
-        setEnvConfigured(current.envConfigured);
-      } else {
-        setAdminUsername(null);
-      }
-    } catch {
-      setAuthError('تعذر الاتصال بالخادم، يرجى إعادة المحاولة.');
-    } finally {
-      setAuthReady(true);
-    }
-  }, [usernameInput]);
-
   useEffect(() => {
-    void refreshAuthState();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      if (!nextUser) {
+        setIsAdmin(false);
+        setAuthReady(true);
+        return;
+      }
+      setCheckingRole(true);
+      const allowed = await checkIsAdmin(
+        nextUser.uid,
+        nextUser.email,
+        nextUser.emailVerified
+      );
+      setIsAdmin(allowed);
+      setCheckingRole(false);
+      setAuthReady(true);
+    });
+    return unsub;
   }, []);
 
   const loadArticles = useCallback(async () => {
-    if (!adminUsername) return;
+    if (!isAdmin) return;
     setLoadingArticles(true);
     try {
-      const list = await apiFetchAdminArticles();
+      const list = await fetchAllArticlesForAdmin();
       setArticles(list);
-    } catch (err) {
-      showToast(
-        'err',
-        err instanceof Error ? err.message : 'تعذر تحميل قائمة المقالات.'
-      );
+    } catch {
+      showToast('err', 'تعذر تحميل قائمة المقالات من قاعدة بيانات Firebase.');
     } finally {
       setLoadingArticles(false);
     }
-  }, [adminUsername]);
+  }, [isAdmin]);
+
+  const loadAdmins = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const list = await fetchAdminUsers();
+      setAdmins(list);
+    } catch {
+      // owner fallback still displays INITIAL_ADMIN_EMAIL
+    }
+  }, [isAdmin]);
 
   useEffect(() => {
-    if (adminUsername) {
+    if (isAdmin) {
       void loadArticles();
+      void loadAdmins();
     }
-  }, [adminUsername, loadArticles]);
+  }, [isAdmin, loadArticles, loadAdmins]);
 
-  const handleLoginSubmit = async (e: FormEvent) => {
+  const handleEmailPasswordSignIn = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
     setAuthSubmitting(true);
     try {
-      const session = await loginAdmin(usernameInput.trim(), passwordInput);
-      setAdminUsername(session.username);
-      setEnvConfigured(session.envConfigured);
-      setSetupRequired(false);
+      await signInWithEmailAndPassword(auth, emailInput.trim(), passwordInput);
       setPasswordInput('');
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'اسم المستخدم أو كلمة المرور غير صحيحة.'
-      );
+      setAuthError(mapFirebaseAuthError(err));
     } finally {
       setAuthSubmitting(false);
     }
   };
 
-  const handleSetupSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleResetPassword = async () => {
     setAuthError('');
-    const cleanUser = usernameInput.trim();
-    if (!/^[a-zA-Z0-9_.-]{3,40}$/.test(cleanUser)) {
-      setAuthError('اسم المستخدم يجب أن يكون من 3 إلى 40 حرفاً إنجليزياً أو رقماً.');
+    setAuthNotice('');
+    const targetEmail = emailInput.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setAuthError('أدخل بريد المدير الإلكتروني أولاً لإرسال رابط استعادة كلمة المرور.');
       return;
     }
-    if (passwordInput.length < 6) {
-      setAuthError('كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
-      return;
-    }
-    if (passwordInput !== confirmPasswordInput) {
-      setAuthError('كلمتا المرور غير متطابقتين.');
-      return;
-    }
-
     setAuthSubmitting(true);
     try {
-      const session = await setupInitialAdmin(cleanUser, passwordInput);
-      setAdminUsername(session.username);
-      setEnvConfigured(session.envConfigured);
-      setSetupRequired(false);
-      setPasswordInput('');
-      setConfirmPasswordInput('');
-      showToast('ok', 'تم إعداد بيانات دخول المدير وحفظها بنجاح.');
+      await sendPasswordResetEmail(auth, targetEmail);
+      setAuthNotice('تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.');
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'تعذر حفظ بيانات الدخول.'
-      );
+      setAuthError(mapFirebaseAuthError(err));
     } finally {
       setAuthSubmitting(false);
+    }
+  };
+
+  const handleSendVerification = async () => {
+    if (!user) return;
+    setAuthError('');
+    setAuthNotice('');
+    setAuthSubmitting(true);
+    try {
+      await sendEmailVerification(user);
+      setAuthNotice('تم إرسال رابط التأكيد إلى بريدك الإلكتروني. افتحه ثم اضغط تحديث الحالة.');
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!user) return;
+    setCheckingRole(true);
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      const refreshed = auth.currentUser;
+      if (refreshed) {
+        setUser(refreshed);
+        const allowed = await checkIsAdmin(
+          refreshed.uid,
+          refreshed.email,
+          refreshed.emailVerified
+        );
+        setIsAdmin(allowed);
+      }
+    } finally {
+      setCheckingRole(false);
     }
   };
 
   const handleSignOut = async () => {
-    await logoutAdmin();
-    setAdminUsername(null);
+    await signOut(auth);
     setEditingArticle(null);
     setArticles([]);
     setPasswordInput('');
     setAuthError('');
-    void refreshAuthState();
+    setAuthNotice('');
   };
 
   const handleSaveArticle = async (data: ArticleFormData) => {
-    if (!adminUsername) return;
+    if (!user) return;
     setSaving(true);
     try {
-      await apiSaveArticle(data, editingArticle?.isNew ?? true);
-      showToast('ok', 'تم حفظ المقال بنجاح وتحديث البيانات.');
+      await saveArticle(data, user.uid, editingArticle?.isNew ?? true);
+      showToast('ok', 'تم حفظ المقال بنجاح في Firebase Firestore.');
       setEditingArticle(null);
       await loadArticles();
       onArticlesUpdated();
-    } catch (err) {
-      showToast(
-        'err',
-        err instanceof Error ? err.message : 'تعذر حفظ المقال، تأكد من الحقول.'
-      );
+    } catch {
+      showToast('err', 'تعذر حفظ المقال، تأكد من الحقول والصلاحيات.');
     } finally {
       setSaving(false);
     }
@@ -258,38 +291,50 @@ export function AdminDashboard({
   const handleDeleteArticle = async (articleId: string) => {
     setSaving(true);
     try {
-      await apiDeleteArticle(articleId);
-      showToast('ok', 'تم حذف المقال نهائياً.');
+      await removeArticle(articleId);
+      showToast('ok', 'تم حذف المقال نهائياً من قاعدة البيانات.');
       await loadArticles();
       onArticlesUpdated();
-    } catch (err) {
-      showToast(
-        'err',
-        err instanceof Error ? err.message : 'تعذر حذف المقال.'
-      );
+    } catch {
+      showToast('err', 'تعذر حذف المقال.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleSeedDefaultArticles = async () => {
-    if (!adminUsername) return;
+    if (!user) return;
     setSaving(true);
     try {
-      const result = await apiSeedArticles(SEED_ARTICLES);
-      showToast(
-        'ok',
-        result.added > 0
-          ? `تم إضافة ${result.added} مقالات افتراضية بنجاح.`
-          : 'المقالات الافتراضية موجودة مسبقاً.'
-      );
+      for (const seed of SEED_ARTICLES) {
+        await saveArticle(
+          {
+            id: seed.id,
+            title: seed.title,
+            slug: seed.slug,
+            excerpt: seed.excerpt,
+            content: seed.content,
+            category: seed.category,
+            authorName: seed.authorName,
+            coverImage: seed.coverImage,
+            coverImageAlt: seed.coverImageAlt,
+            readTimeMinutes: seed.readTimeMinutes,
+            status: 'published',
+            metaTitle: seed.metaTitle,
+            metaDescription: seed.metaDescription,
+            focusKeyword: seed.focusKeyword,
+            canonicalUrl: '',
+            authorId: user.uid,
+          },
+          user.uid,
+          true
+        );
+      }
+      showToast('ok', 'تم إضافة المقالات الأساسية الأربعة إلى Firebase Firestore.');
       await loadArticles();
       onArticlesUpdated();
-    } catch (err) {
-      showToast(
-        'err',
-        err instanceof Error ? err.message : 'تعذر إضافة المقالات الافتراضية.'
-      );
+    } catch {
+      showToast('err', 'تعذر إضافة المقالات الافتراضية.');
     } finally {
       setSaving(false);
     }
@@ -328,48 +373,48 @@ export function AdminDashboard({
         ...settingsForm,
         whatsappNumber: settingsForm.whatsappNumber.replace(/\D/g, ''),
       };
-      const saved = await apiSaveSiteSettings(normalized);
-      onSettingsUpdated(saved);
-      showToast('ok', 'تم حفظ الإعدادات وتطبيقها مباشرة على الموقع.');
-    } catch (err) {
-      showToast(
-        'err',
-        err instanceof Error
-          ? err.message
-          : 'تعذر حفظ الإعدادات، تحقق من صحة البيانات المدخلة.'
-      );
+      await saveSiteSettings(normalized);
+      onSettingsUpdated(normalized);
+      showToast('ok', 'تم حفظ الإعدادات في Firebase وتطبيقها مباشرة على الموقع.');
+    } catch {
+      showToast('err', 'تعذر حفظ الإعدادات، تحقق من صحة البيانات المدخلة.');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleChangeCredentials = async (e: FormEvent) => {
+  const handleAddAdmin = async (e: FormEvent) => {
     e.preventDefault();
-    if (newPass.length < 6) {
-      showToast('err', 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل.');
+    if (!/^[a-zA-Z0-9_-]{6,128}$/.test(newAdminUid.trim())) {
+      showToast('err', 'أدخل معرّف المستخدم (UID) الصحيح من Firebase Auth.');
       return;
     }
-    if (newPass !== confirmNewPass) {
-      showToast('err', 'كلمتا المرور الجديدتان غير متطابقتين.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newAdminEmail.trim())) {
+      showToast('err', 'أدخل بريداً إلكترونياً صحيحاً.');
       return;
     }
     setSaving(true);
     try {
-      const res = await changeAdminCredentials({
-        username: credUsername.trim(),
-        currentPassword: currentPass,
-        newPassword: newPass,
-      });
-      setAdminUsername(res.username);
-      setCurrentPass('');
-      setNewPass('');
-      setConfirmNewPass('');
-      showToast('ok', 'تم تحديث اسم المستخدم وكلمة المرور بنجاح.');
-    } catch (err) {
-      showToast(
-        'err',
-        err instanceof Error ? err.message : 'تعذر تحديث بيانات الدخول.'
-      );
+      await addAdminUser(newAdminUid.trim(), newAdminEmail.trim());
+      setNewAdminUid('');
+      setNewAdminEmail('');
+      showToast('ok', 'تمت إضافة المدير الجديد بنجاح.');
+      await loadAdmins();
+    } catch {
+      showToast('err', 'تعذر إضافة المدير.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemoveAdmin = async (uid: string) => {
+    setSaving(true);
+    try {
+      await removeAdminUser(uid);
+      showToast('ok', 'تمت إزالة صلاحية المدير.');
+      await loadAdmins();
+    } catch {
+      showToast('err', 'تعذر إزالة المدير.');
     } finally {
       setSaving(false);
     }
@@ -399,15 +444,15 @@ export function AdminDashboard({
     URL.revokeObjectURL(url);
   };
 
-  if (!authReady) {
+  if (!authReady || checkingRole) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center p-6">
-        <p className="text-sm text-[#475569]">جارٍ تجهيز بوابة تسجيل الدخول...</p>
+        <p className="text-sm text-[#475569]">جارٍ التحقق من صلاحية الدخول عبر Firebase...</p>
       </div>
     );
   }
 
-  if (!adminUsername) {
+  if (!user) {
     return (
       <div className="min-h-[80vh] bg-[#F6F9FC] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white border border-[#E2E8F0] rounded-2xl p-8 space-y-6">
@@ -416,51 +461,57 @@ export function AdminDashboard({
               <Lock className="w-6 h-6" aria-hidden="true" />
             </div>
             <h1 className="text-2xl font-bold text-[#0C2340]">
-              {setupRequired ? 'إعداد دخول المدير لأول مرة' : 'تسجيل دخول المدير'}
+              لوحة تحكم المدير
             </h1>
             <p className="text-sm text-[#475569] leading-relaxed">
-              {setupRequired
-                ? 'أدخل اسم المستخدم وكلمة المرور التي ترغب في استخدامها للدخول إلى لوحة التحكم. سيتم حفظ كلمة المرور مشفّرة على الخادم ولن تظهر لأي زائر.'
-                : 'أدخل اسم المستخدم وكلمة المرور الخاصة بلوحة التحكم لإدارة المقالات وإعدادات الموقع.'}
+              سجّل الدخول عبر <strong>Firebase</strong> بالبريد الإلكتروني وكلمة
+              المرور الخاصة بحساب المدير لإدارة المقالات وإعدادات الموقع.
             </p>
           </div>
 
           {authError && (
             <p
               role="alert"
-              className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FCA5A5] rounded-lg p-3 text-center"
+              className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FCA5A5] rounded-lg p-3 leading-relaxed text-center"
             >
               {authError}
             </p>
           )}
+          {authNotice && (
+            <p
+              role="status"
+              className="text-xs text-[#166534] bg-[#F0FDF4] border border-[#86EFAC] rounded-lg p-3 leading-relaxed text-center"
+            >
+              {authNotice}
+            </p>
+          )}
 
           <form
-            onSubmit={setupRequired ? handleSetupSubmit : handleLoginSubmit}
+            onSubmit={handleEmailPasswordSignIn}
             className="space-y-4"
             autoComplete="on"
           >
             <div>
               <label
-                htmlFor="admin-username"
+                htmlFor="admin-email"
                 className="block text-sm font-medium text-[#0C2340] mb-1.5"
               >
-                اسم المستخدم
+                البريد الإلكتروني
               </label>
               <div className="relative">
-                <User
+                <Mail
                   className="w-4 h-4 text-[#94A3B8] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
-                  id="admin-username"
-                  name="username"
-                  type="text"
+                  id="admin-email"
+                  type="email"
                   dir="ltr"
                   required
                   autoComplete="username"
-                  value={usernameInput}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  placeholder="admin"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="fycshf257@gmail.com"
                   className="w-full h-11 pr-10 pl-3.5 text-sm text-right rounded-lg border border-[#CBD5E1] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/25 focus:border-[#0284C7]"
                 />
               </div>
@@ -480,11 +531,10 @@ export function AdminDashboard({
                 />
                 <input
                   id="admin-password"
-                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   dir="ltr"
                   required
-                  autoComplete={setupRequired ? 'new-password' : 'current-password'}
+                  autoComplete="current-password"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="••••••••"
@@ -505,48 +555,112 @@ export function AdminDashboard({
               </div>
             </div>
 
-            {setupRequired && (
-              <div>
-                <label
-                  htmlFor="admin-password-confirm"
-                  className="block text-sm font-medium text-[#0C2340] mb-1.5"
-                >
-                  تأكيد كلمة المرور
-                </label>
-                <input
-                  id="admin-password-confirm"
-                  type={showPassword ? 'text' : 'password'}
-                  dir="ltr"
-                  required
-                  autoComplete="new-password"
-                  value={confirmPasswordInput}
-                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full h-11 px-3.5 text-sm text-right rounded-lg border border-[#CBD5E1] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/25 focus:border-[#0284C7]"
-                />
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={authSubmitting}
               className="w-full py-3 px-5 rounded-lg bg-[#0C2340] text-white text-sm font-medium hover:bg-[#143359] disabled:opacity-60 transition-colors cursor-pointer"
             >
-              {authSubmitting
-                ? 'جارٍ التحقق...'
-                : setupRequired
-                  ? 'حفظ بيانات الدخول والدخول للوحة'
-                  : 'تسجيل الدخول'}
+              {authSubmitting ? 'جارٍ تسجيل الدخول...' : 'تسجيل الدخول'}
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={onBackToSite}
-            className="w-full py-2 px-5 rounded-lg text-sm text-[#475569] hover:text-[#0C2340] transition-colors cursor-pointer"
-          >
-            العودة إلى الموقع الرئيسي
-          </button>
+          <div className="flex items-center justify-between text-xs pt-1">
+            <button
+              type="button"
+              disabled={authSubmitting}
+              onClick={handleResetPassword}
+              className="text-[#0284C7] hover:underline cursor-pointer"
+            >
+              نسيت كلمة المرور؟
+            </button>
+            <button
+              type="button"
+              onClick={onBackToSite}
+              className="text-[#475569] hover:text-[#0C2340] cursor-pointer"
+            >
+              العودة إلى الموقع
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    const needsVerification = !user.emailVerified;
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white border border-[#E2E8F0] rounded-2xl p-8 text-center space-y-5">
+          <div className="w-12 h-12 rounded-xl bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center mx-auto">
+            <Shield className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-xl font-bold text-[#0C2340]">
+              {needsVerification
+                ? 'يرجى تأكيد البريد الإلكتروني'
+                : 'غير مصرح لك بالوصول'}
+            </h1>
+            <p className="text-sm text-[#475569] leading-relaxed">
+              {needsVerification ? (
+                <>
+                  الحساب (<span dir="ltr">{user.email}</span>) لم يُؤكَّد بريده
+                  الإلكتروني بعد. قواعد الحماية في Firestore تتطلب تأكيد البريد
+                  قبل فتح لوحة التحكم.
+                </>
+              ) : (
+                <>
+                  الحساب المسجل حالياً (<span dir="ltr">{user.email}</span>) لا يملك
+                  صلاحيات المدير في Firebase. يرجى الدخول بحساب المدير المصرح له.
+                </>
+              )}
+            </p>
+          </div>
+          {authError && (
+            <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FCA5A5] rounded-lg p-3">
+              {authError}
+            </p>
+          )}
+          {authNotice && (
+            <p className="text-xs text-[#166534] bg-[#F0FDF4] border border-[#86EFAC] rounded-lg p-3">
+              {authNotice}
+            </p>
+          )}
+          <div className="flex flex-col gap-2.5">
+            {needsVerification && (
+              <>
+                <button
+                  type="button"
+                  disabled={authSubmitting}
+                  onClick={handleSendVerification}
+                  className="w-full py-3 px-5 rounded-lg bg-[#0284C7] text-white text-sm font-medium hover:bg-[#0369A1] disabled:opacity-60 cursor-pointer"
+                >
+                  إرسال رابط تأكيد البريد الإلكتروني
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRefreshVerification}
+                  className="w-full py-2.5 px-5 rounded-lg border border-[#CBD5E1] text-[#0C2340] text-sm font-medium hover:bg-[#F6F9FC] inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                  <span>تحديث حالة التحقق</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="w-full py-3 px-5 rounded-lg bg-[#0C2340] text-white text-sm font-medium hover:bg-[#143359] cursor-pointer"
+            >
+              تسجيل الخروج وتبديل الحساب
+            </button>
+            <button
+              type="button"
+              onClick={onBackToSite}
+              className="w-full py-2.5 px-5 rounded-lg text-sm text-[#475569] hover:text-[#0C2340] cursor-pointer"
+            >
+              العودة إلى الموقع
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -579,7 +693,7 @@ export function AdminDashboard({
 
           <div className="flex items-center gap-4">
             <span className="hidden sm:inline text-xs text-[#64748B]" dir="ltr">
-              {adminUsername}
+              {user.email}
             </span>
             <button
               type="button"
@@ -599,7 +713,7 @@ export function AdminDashboard({
               { id: 'articles', label: 'المقالات و SEO', icon: FileText },
               { id: 'settings', label: 'إعدادات الموقع', icon: Settings },
               { id: 'google', label: 'ربط جوجل وخريطة الموقع', icon: Globe },
-              { id: 'account', label: 'بيانات الدخول', icon: Shield },
+              { id: 'admins', label: 'صلاحيات المديرين', icon: Shield },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -680,11 +794,7 @@ export function AdminDashboard({
                     onClick={() =>
                       setEditingArticle({
                         isNew: true,
-                        data: articleToFormData(
-                          null,
-                          adminUsername,
-                          settings.brandName
-                        ),
+                        data: articleToFormData(null, user.uid, settings.brandName),
                       })
                     }
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0284C7] text-white text-sm font-medium hover:bg-[#0369A1] cursor-pointer whitespace-nowrap"
@@ -697,12 +807,12 @@ export function AdminDashboard({
 
               {loadingArticles ? (
                 <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center text-sm text-[#64748B]">
-                  جارٍ تحميل المقالات...
+                  جارٍ تحميل المقالات من Firebase...
                 </div>
               ) : articles.length === 0 ? (
                 <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center space-y-3">
                   <p className="text-base font-bold text-[#0C2340]">
-                    لا توجد مقالات محفوظة بعد
+                    لا توجد مقالات محفوظة في قاعدة البيانات بعد
                   </p>
                   <p className="text-sm text-[#64748B]">
                     يمكنك استيراد المقالات الأربعة الجاهزة للتعديل عليها، أو البدء
@@ -751,7 +861,7 @@ export function AdminDashboard({
                               isNew: false,
                               data: articleToFormData(
                                 article,
-                                adminUsername,
+                                user.uid,
                                 settings.brandName
                               ),
                             })
@@ -787,8 +897,7 @@ export function AdminDashboard({
                   إعدادات الموقع والهوية
                 </h2>
                 <p className="text-sm text-[#64748B] mt-0.5">
-                  تظهر هذه الإعدادات فوراً في الهيدر، الفوتر، أزرار التواصل، ووسوم
-                  محركات البحث.
+                  تُحفظ هذه الإعدادات في Firebase Firestore وتظهر فوراً في الموقع.
                 </p>
               </div>
               <button
@@ -1266,117 +1375,91 @@ export function AdminDashboard({
           </div>
         )}
 
-        {/* TAB 4: Admin Credentials */}
-        {tab === 'account' && (
-          <div className="space-y-6 max-w-2xl">
+        {/* TAB 4: Admin Users */}
+        {tab === 'admins' && (
+          <div className="space-y-6 max-w-3xl">
             <div>
               <h2 className="text-xl font-bold text-[#0C2340]">
-                بيانات دخول المدير
+                صلاحيات المديرين (Firebase Auth + Firestore)
               </h2>
               <p className="text-sm text-[#64748B] mt-0.5">
-                الدخول محمي باسم مستخدم وكلمة مرور يتم التحقق منها على الخادم عبر
-                جلسة مؤقتة مشفّرة.
+                الوصول إلى تعديل المقالات أو إعدادات الموقع محمي بقواعد Firestore
+                ولا يسمح إلا للحسابات الموثقة المدرجة أدناه.
               </p>
             </div>
 
-            <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xs text-[#64748B]">اسم المستخدم النشط</p>
-                <p className="text-base font-bold text-[#0C2340] mt-0.5" dir="ltr">
-                  {adminUsername}
-                </p>
+            <div className="bg-white border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0]">
+              <div className="p-5 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-bold text-[#0C2340]" dir="ltr">
+                    {INITIAL_ADMIN_EMAIL}
+                  </p>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    المدير الأساسي للموقع (محمي تلقائياً)
+                  </p>
+                </div>
+                <span className="text-xs font-medium text-[#0284C7]">مالك</span>
               </div>
-              <span className="text-xs font-medium text-[#0284C7]">
-                {envConfigured ? 'مضبوط عبر إعدادات الخادم (Secrets)' : 'حساب محمي بكلمة مرور مشفّرة'}
-              </span>
+
+              {admins.map((adm) => (
+                <div
+                  key={adm.uid}
+                  className="p-5 flex items-center justify-between gap-4"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-[#0C2340]" dir="ltr">
+                      {adm.email}
+                    </p>
+                    <p className="text-xs text-[#64748B] mt-0.5" dir="ltr">
+                      UID: {adm.uid}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleRemoveAdmin(adm.uid)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-[#DC2626] border border-[#E2E8F0] rounded-lg hover:bg-[#FEF2F2] cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>إزالة</span>
+                  </button>
+                </div>
+              ))}
             </div>
 
-            {envConfigured ? (
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 text-sm text-[#475569] leading-relaxed">
-                يتم التحقق من بيانات الدخول مباشرة عبر متغيري البيئة{' '}
-                <span dir="ltr" className="font-mono text-[#0C2340]">
-                  ADMIN_USERNAME
-                </span>{' '}
-                و{' '}
-                <span dir="ltr" className="font-mono text-[#0C2340]">
-                  ADMIN_PASSWORD
-                </span>{' '}
-                في إعدادات المشروع (Secrets). لتغيير كلمة المرور، حدّثها من هناك.
+            <form
+              onSubmit={handleAddAdmin}
+              className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4"
+            >
+              <h3 className="text-sm font-bold text-[#0C2340]">
+                إضافة مدير إضافي
+              </h3>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={newAdminUid}
+                  onChange={(e) => setNewAdminUid(e.target.value)}
+                  placeholder="Firebase User UID"
+                  className="h-11 px-3.5 text-sm text-right rounded-lg border border-[#CBD5E1]"
+                />
+                <input
+                  type="email"
+                  dir="ltr"
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="admin@example.com"
+                  className="h-11 px-3.5 text-sm text-right rounded-lg border border-[#CBD5E1]"
+                />
               </div>
-            ) : (
-              <form
-                onSubmit={handleChangeCredentials}
-                className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4"
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2.5 rounded-lg bg-[#0C2340] text-white text-sm font-medium hover:bg-[#143359] cursor-pointer"
               >
-                <h3 className="text-sm font-bold text-[#0C2340]">
-                  تغيير اسم المستخدم أو كلمة المرور
-                </h3>
-                <div>
-                  <label className="block text-xs font-medium text-[#475569] mb-1">
-                    اسم المستخدم
-                  </label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    required
-                    value={credUsername}
-                    onChange={(e) => setCredUsername(e.target.value)}
-                    className="w-full h-11 px-3.5 text-sm text-right rounded-lg border border-[#CBD5E1]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#475569] mb-1">
-                    كلمة المرور الحالية
-                  </label>
-                  <input
-                    type="password"
-                    dir="ltr"
-                    required
-                    autoComplete="current-password"
-                    value={currentPass}
-                    onChange={(e) => setCurrentPass(e.target.value)}
-                    className="w-full h-11 px-3.5 text-sm text-right rounded-lg border border-[#CBD5E1]"
-                  />
-                </div>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-[#475569] mb-1">
-                      كلمة المرور الجديدة
-                    </label>
-                    <input
-                      type="password"
-                      dir="ltr"
-                      required
-                      autoComplete="new-password"
-                      value={newPass}
-                      onChange={(e) => setNewPass(e.target.value)}
-                      className="w-full h-11 px-3.5 text-sm text-right rounded-lg border border-[#CBD5E1]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#475569] mb-1">
-                      تأكيد كلمة المرور الجديدة
-                    </label>
-                    <input
-                      type="password"
-                      dir="ltr"
-                      required
-                      autoComplete="new-password"
-                      value={confirmNewPass}
-                      onChange={(e) => setConfirmNewPass(e.target.value)}
-                      className="w-full h-11 px-3.5 text-sm text-right rounded-lg border border-[#CBD5E1]"
-                    />
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2.5 rounded-lg bg-[#0C2340] text-white text-sm font-medium hover:bg-[#143359] disabled:opacity-60 cursor-pointer"
-                >
-                  {saving ? 'جارٍ التحديث...' : 'تحديث بيانات الدخول'}
-                </button>
-              </form>
-            )}
+                منح صلاحية مدير
+              </button>
+            </form>
           </div>
         )}
       </div>

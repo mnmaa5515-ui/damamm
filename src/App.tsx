@@ -29,7 +29,7 @@ import { ArticlesSection } from './components/ArticlesSection';
 import { ArticleReader } from './components/ArticleReader';
 import { AdminDashboard } from './components/AdminDashboard';
 import { CityPageView } from './components/CityPageView';
-import { fetchPublicArticles, fetchPublicSettings } from './lib/adminApi';
+import { fetchPublishedArticles, fetchSiteSettings } from './lib/repository';
 import { applySiteSeoAndIntegrations, trackContactClick } from './lib/seo';
 
 type ViewMode =
@@ -70,8 +70,8 @@ export default function App() {
 
   const loadPublicData = useCallback(async () => {
     const [loadedSettings, loadedArticles] = await Promise.all([
-      fetchPublicSettings(),
-      fetchPublicArticles(),
+      fetchSiteSettings(),
+      fetchPublishedArticles(),
     ]);
     setSettings(loadedSettings);
     if (loadedArticles.length > 0) {
