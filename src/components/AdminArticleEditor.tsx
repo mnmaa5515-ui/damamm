@@ -555,7 +555,7 @@ export function articleToFormData(
       content: '',
       category: ARTICLE_CATEGORIES[0],
       authorName: `فريق ${defaultBrand}`,
-      coverImage: PRESET_IMAGES[0].url,
+      coverImage: '',
       coverImageAlt: '',
       readTimeMinutes: 3,
       status: 'published',

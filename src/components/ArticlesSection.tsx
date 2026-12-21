@@ -122,18 +122,20 @@ export function ArticlesSection({
                 }`}
               >
                 <div>
-                  <div
-                    className={`w-full overflow-hidden bg-[#EEF4FA] ${
-                      isLead ? 'h-60 sm:h-72' : 'h-48'
-                    }`}
-                  >
-                    <ResilientImage
-                      src={article.coverImage}
-                      alt={article.coverImageAlt || article.title}
-                      fallbackTitle={article.title}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                  </div>
+                  {article.coverImage && (
+                    <div
+                      className={`w-full overflow-hidden bg-[#EEF4FA] ${
+                        isLead ? 'h-60 sm:h-72' : 'h-48'
+                      }`}
+                    >
+                      <ResilientImage
+                        src={article.coverImage}
+                        alt={article.coverImageAlt || article.title}
+                        fallbackTitle={article.title}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      />
+                    </div>
+                  )}
 
                   <div className="p-6">
                     <p className="text-xs text-[#64748B] mb-2">

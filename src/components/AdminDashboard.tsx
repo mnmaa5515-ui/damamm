@@ -33,7 +33,6 @@ import {
   AdminRecord,
   ArticleRecord,
   PRESET_IMAGES,
-  SEED_ARTICLES,
   SiteSettings,
 } from '../data/siteData';
 import { INITIAL_ADMIN_EMAIL, auth } from '../lib/firebase';
@@ -297,44 +296,6 @@ export function AdminDashboard({
       onArticlesUpdated();
     } catch {
       showToast('err', 'تعذر حذف المقال.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSeedDefaultArticles = async () => {
-    if (!user) return;
-    setSaving(true);
-    try {
-      for (const seed of SEED_ARTICLES) {
-        await saveArticle(
-          {
-            id: seed.id,
-            title: seed.title,
-            slug: seed.slug,
-            excerpt: seed.excerpt,
-            content: seed.content,
-            category: seed.category,
-            authorName: seed.authorName,
-            coverImage: seed.coverImage,
-            coverImageAlt: seed.coverImageAlt,
-            readTimeMinutes: seed.readTimeMinutes,
-            status: 'published',
-            metaTitle: seed.metaTitle,
-            metaDescription: seed.metaDescription,
-            focusKeyword: seed.focusKeyword,
-            canonicalUrl: '',
-            authorId: user.uid,
-          },
-          user.uid,
-          true
-        );
-      }
-      showToast('ok', 'تم إضافة المقالات الأساسية الأربعة إلى Firebase Firestore.');
-      await loadArticles();
-      onArticlesUpdated();
-    } catch {
-      showToast('err', 'تعذر إضافة المقالات الافتراضية.');
     } finally {
       setSaving(false);
     }
@@ -781,16 +742,6 @@ export function AdminDashboard({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {articles.length === 0 && !loadingArticles && (
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={handleSeedDefaultArticles}
-                      className="px-4 py-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-medium text-[#0C2340] hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
-                    >
-                      استيراد المقالات الافتراضية (4)
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -817,8 +768,8 @@ export function AdminDashboard({
                     لا توجد مقالات محفوظة في قاعدة البيانات بعد
                   </p>
                   <p className="text-sm text-[#64748B]">
-                    يمكنك استيراد المقالات الأربعة الجاهزة للتعديل عليها، أو البدء
-                    بإنشاء مقال جديد متوافق مع SEO.
+                    اضغط زر «مقال جديد» لإنشاء مقال جديد متوافق مع SEO وإضافة
+                    صورته الخاصة.
                   </p>
                 </div>
               ) : (

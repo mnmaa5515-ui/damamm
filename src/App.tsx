@@ -16,7 +16,6 @@ import {
   DEFAULT_SITE_SETTINGS,
   FAQS,
   HERO_IMAGE,
-  SEED_ARTICLES,
   SiteSettings,
   TESTIMONIALS,
   WORK_STEPS,
@@ -77,7 +76,7 @@ function parseHashRoute(): ViewMode {
 export default function App() {
   const [route, setRoute] = useState<ViewMode>(parseHashRoute);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const [articles, setArticles] = useState<ArticleRecord[]>(SEED_ARTICLES);
+  const [articles, setArticles] = useState<ArticleRecord[]>([]);
   const [openFaqId, setOpenFaqId] = useState<string>(FAQS[0].id);
 
   const loadPublicData = useCallback(async () => {
@@ -86,11 +85,7 @@ export default function App() {
       fetchPublishedArticles(),
     ]);
     setSettings(loadedSettings);
-    if (loadedArticles.length > 0) {
-      setArticles(loadedArticles);
-    } else {
-      setArticles(SEED_ARTICLES);
-    }
+    setArticles(loadedArticles);
   }, []);
 
   useEffect(() => {
@@ -247,15 +242,19 @@ export default function App() {
                   </div>
 
                   <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#475569]">
-                    <a
-                      href="#articles"
-                      className="font-medium text-[#0284C7] hover:text-[#0369A1] transition-colors"
-                    >
-                      تصفح المقالات الإرشادية
-                    </a>
-                    <span aria-hidden="true" className="text-[#CBD5E1]">
-                      ·
-                    </span>
+                    {articles.length > 0 && (
+                      <>
+                        <a
+                          href="#articles"
+                          className="font-medium text-[#0284C7] hover:text-[#0369A1] transition-colors"
+                        >
+                          تصفح المقالات الإرشادية
+                        </a>
+                        <span aria-hidden="true" className="text-[#CBD5E1]">
+                          ·
+                        </span>
+                      </>
+                    )}
                     <a
                       href="#faq"
                       className="font-medium text-[#0C2340] hover:text-[#0284C7] transition-colors"
@@ -321,13 +320,15 @@ export default function App() {
               </div>
             </section>
 
-            {/* 2. Articles & SEO Blog Section */}
-            <div className="bg-[#F6F9FC] border-y border-[#E2E8F0]">
-              <ArticlesSection
-                articles={articles}
-                onReadArticle={navigateToArticle}
-              />
-            </div>
+            {/* 2. Articles & SEO Blog Section (shown when published articles exist) */}
+            {articles.length > 0 && (
+              <div className="bg-[#F6F9FC] border-y border-[#E2E8F0]">
+                <ArticlesSection
+                  articles={articles}
+                  onReadArticle={navigateToArticle}
+                />
+              </div>
+            )}
 
             {/* 5. How We Work & Testimonials */}
             <section
@@ -534,15 +535,17 @@ export default function App() {
             <div className="md:col-span-4 space-y-2.5 text-sm">
               <p className="font-bold text-white mb-3">روابط سريعة</p>
               <ul className="space-y-2 text-white/75">
-                <li>
-                  <a
-                    href="#articles"
-                    onClick={() => route.type !== 'home' && navigateHome()}
-                    className="hover:text-white transition-colors"
-                  >
-                    المقالات الإرشادية
-                  </a>
-                </li>
+                {articles.length > 0 && (
+                  <li>
+                    <a
+                      href="#articles"
+                      onClick={() => route.type !== 'home' && navigateHome()}
+                      className="hover:text-white transition-colors"
+                    >
+                      المقالات الإرشادية
+                    </a>
+                  </li>
+                )}
                 <li>
                   <a
                     href="#faq"
