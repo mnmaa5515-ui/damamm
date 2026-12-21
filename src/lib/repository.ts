@@ -10,6 +10,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   Timestamp,
 } from 'firebase/firestore';
 import {
@@ -201,8 +202,11 @@ export async function checkIsAdmin(
   email: string | null,
   emailVerified: boolean
 ): Promise<boolean> {
-  if (!emailVerified) return false;
-  if (email && email.toLowerCase() === INITIAL_ADMIN_EMAIL.toLowerCase()) {
+  if (
+    emailVerified &&
+    email &&
+    email.toLowerCase() === INITIAL_ADMIN_EMAIL.toLowerCase()
+  ) {
     return true;
   }
   const path = `admins/${uid}`;
@@ -254,5 +258,38 @@ export async function removeAdminUser(uid: string): Promise<void> {
     await deleteDoc(doc(db, 'admins', uid));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function isBootstrapLocked(): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'bootstrap', 'owner'));
+    return snap.exists();
+  } catch (error) {
+    console.warn('Could not check bootstrap lock state:', error);
+    return true;
+  }
+}
+
+export async function claimInitialAdminAccount(
+  uid: string,
+  email: string
+): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase().slice(0, 160);
+  const path = 'bootstrap/owner';
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'bootstrap', 'owner'), {
+      claimed: true,
+      createdAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'admins', uid), {
+      role: 'admin',
+      email: cleanEmail,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }

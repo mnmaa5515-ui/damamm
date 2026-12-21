@@ -224,12 +224,33 @@
         "googleAdsConversionLabel",
         "updatedAt"
       ]
+    },
+    "BootstrapLock": {
+      "title": "BootstrapLock",
+      "description": "One-time immutable lock document created atomically with the first admin account so /account/create/ permanently closes after a single signup.",
+      "type": "object",
+      "properties": {
+        "claimed": {
+          "type": "boolean",
+          "description": "Always true once the one-time signup link has been consumed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the one-time signup was completed."
+        }
+      },
+      "required": ["claimed", "createdAt"]
     }
   },
   "firestore": {
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Administrator registry used by Firestore RBAC rules."
+    },
+    "/bootstrap/{lockId}": {
+      "schema": { "$ref": "#/entities/BootstrapLock" },
+      "description": "Single immutable lock document at /bootstrap/owner ensuring one-time admin signup."
     },
     "/articles/{articleId}": {
       "schema": { "$ref": "#/entities/Article" },

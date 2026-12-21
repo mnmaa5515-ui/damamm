@@ -37,8 +37,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerified() && (
-        request.auth.token.email == 'fycshf257@gmail.com' ||
+      return isSignedIn() && (
+        (isVerified() && request.auth.token.email == 'fycshf257@gmail.com') ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -50,6 +50,22 @@ service cloud.firestore {
         data.role == 'admin' &&
         data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
         data.createdAt is timestamp;
+    }
+
+    function isValidBootstrapLock(data) {
+      return data.keys().hasAll(['claimed', 'createdAt']) &&
+        data.keys().hasOnly(['claimed', 'createdAt']) &&
+        data.claimed == true &&
+        data.createdAt is timestamp;
+    }
+
+    function canClaimInitialAdmin(uid) {
+      return isSignedIn() &&
+        request.auth.uid == uid &&
+        !exists(/databases/$(database)/documents/bootstrap/owner) &&
+        !exists(/databases/$(database)/documents/admins/$(uid)) &&
+        existsAfter(/databases/$(database)/documents/bootstrap/owner) &&
+        getAfter(/databases/$(database)/documents/bootstrap/owner).data.claimed == true;
     }
 
     function isValidArticle(data) {
@@ -121,7 +137,22 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // ---- Admins Collection (Strict Admin-Only) ----
+    // ---- One-Time Bootstrap Lock (/bootstrap/owner — immutable after creation) ----
+    match /bootstrap/{lockId} {
+      allow get: if lockId == 'owner';
+      allow list: if false;
+      allow create: if lockId == 'owner' &&
+        !exists(/databases/$(database)/documents/bootstrap/owner) &&
+        isSignedIn() &&
+        isValidBootstrapLock(incoming()) &&
+        incoming().createdAt == request.time &&
+        !exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin';
+      allow update, delete: if false;
+    }
+
+    // ---- Admins Collection (Strict Admin-Only + atomic first-run claim) ----
     match /admins/{uid} {
       allow get: if isValidId(uid) && (
         (isSignedIn() && request.auth.uid == uid) || isAdmin()
@@ -129,8 +160,12 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(uid) &&
         isValidAdminUser(incoming()) &&
-        incoming().createdAt == request.time &&
-        isAdmin();
+        incoming().createdAt == request.time && (
+          isAdmin() || (
+            canClaimInitialAdmin(uid) &&
+            incoming().email == request.auth.token.email
+          )
+        );
       allow update: if isValidId(uid) &&
         isValidAdminUser(incoming()) &&
         incoming().createdAt == existing().createdAt &&

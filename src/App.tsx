@@ -28,6 +28,7 @@ import { ResilientImage } from './components/ResilientImage';
 import { ArticlesSection } from './components/ArticlesSection';
 import { ArticleReader } from './components/ArticleReader';
 import { AdminDashboard } from './components/AdminDashboard';
+import { OneTimeSignup } from './components/OneTimeSignup';
 import { CityPageView } from './components/CityPageView';
 import { fetchPublishedArticles, fetchSiteSettings } from './lib/repository';
 import { applySiteSeoAndIntegrations, trackContactClick } from './lib/seo';
@@ -36,10 +37,21 @@ type ViewMode =
   | { type: 'home' }
   | { type: 'article'; slug: string }
   | { type: 'city'; city: CityKey; slug: string }
-  | { type: 'admin' };
+  | { type: 'admin' }
+  | { type: 'create-account' };
 
 function parseHashRoute(): ViewMode {
+  const path = window.location.pathname.replace(/\/+$/, '');
   const hash = window.location.hash || '';
+  if (
+    path === '/account/create' ||
+    hash === '#account/create' ||
+    hash === '#account/create/' ||
+    hash === '#/account/create' ||
+    hash === '#/account/create/'
+  ) {
+    return { type: 'create-account' };
+  }
   if (hash === '#admin' || hash.startsWith('#admin/')) {
     return { type: 'admin' };
   }
@@ -86,9 +98,13 @@ export default function App() {
   }, [loadPublicData]);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(parseHashRoute());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    const onRouteChange = () => setRoute(parseHashRoute());
+    window.addEventListener('hashchange', onRouteChange);
+    window.addEventListener('popstate', onRouteChange);
+    return () => {
+      window.removeEventListener('hashchange', onRouteChange);
+      window.removeEventListener('popstate', onRouteChange);
+    };
   }, []);
 
   const activeArticle = useMemo(() => {
@@ -112,7 +128,7 @@ export default function App() {
   }, [settings, activeArticle, activeCityPage]);
 
   const navigateHome = () => {
-    window.history.pushState(null, '', window.location.pathname);
+    window.history.pushState(null, '', '/');
     setRoute({ type: 'home' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -123,7 +139,7 @@ export default function App() {
   };
 
   const navigateToAdmin = () => {
-    window.location.hash = '#admin';
+    window.history.pushState(null, '', '/#admin');
     setRoute({ type: 'admin' });
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
@@ -138,6 +154,16 @@ export default function App() {
     settings.whatsappNumber,
     'السلام عليكم، أرغب في الاستفسار عن خدمات التنظيف في الدمام أو الخبر.'
   );
+
+  // One-time admin account creation route (/account/create/)
+  if (route.type === 'create-account') {
+    return (
+      <OneTimeSignup
+        onGoToAdmin={navigateToAdmin}
+        onGoHome={navigateHome}
+      />
+    );
+  }
 
   // Admin-only dashboard view
   if (route.type === 'admin') {

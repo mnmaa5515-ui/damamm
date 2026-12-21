@@ -587,7 +587,9 @@ export function AdminDashboard({
   }
 
   if (!isAdmin) {
-    const needsVerification = !user.emailVerified;
+    const needsVerification =
+      !user.emailVerified &&
+      user.email?.toLowerCase() === INITIAL_ADMIN_EMAIL.toLowerCase();
     return (
       <div className="min-h-[75vh] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white border border-[#E2E8F0] rounded-2xl p-8 text-center space-y-5">
