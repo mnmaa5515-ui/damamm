@@ -106,14 +106,25 @@ export async function fetchPublishedArticles(): Promise<ArticleRecord[]> {
       limit(50)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data() as Omit<ArticleRecord, 'id'>;
-      return {
-        ...data,
-        id: d.id,
-        createdAtLabel: formatTimestamp(data.createdAt),
-      };
-    });
+    return snap.docs
+      .map((d) => {
+        const data = d.data() as Omit<ArticleRecord, 'id'>;
+        const tsMs =
+          data.createdAt instanceof Timestamp
+            ? data.createdAt.toMillis()
+            : 0;
+        return {
+          ...data,
+          id: d.id,
+          createdAtLabel: formatTimestamp(data.createdAt),
+          __tsMs: tsMs,
+        };
+      })
+      .sort((a, b) => {
+        if (b.__tsMs !== a.__tsMs) return b.__tsMs - a.__tsMs;
+        return (b.createdAtLabel || '').localeCompare(a.createdAtLabel || '');
+      })
+      .map(({ __tsMs: _ignored, ...rest }) => rest);
   } catch (error) {
     console.warn('Could not load published articles from Firestore:', error);
     return [];

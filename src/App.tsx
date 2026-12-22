@@ -27,6 +27,7 @@ import {
 } from './data/siteData';
 import { Header } from './components/Header';
 import { ResilientImage } from './components/ResilientImage';
+import { LatestArticlesSection } from './components/LatestArticlesSection';
 import { ArticleReader } from './components/ArticleReader';
 import { AdminDashboard } from './components/AdminDashboard';
 import { OneTimeSignup } from './components/OneTimeSignup';
@@ -557,6 +558,13 @@ export default function App() {
           </>
         )}
       </main>
+
+      <LatestArticlesSection
+        articles={articles}
+        isAdmin={isAdmin}
+        onReadArticle={navigateToArticle}
+        onEditArticle={(article) => navigateToAdminWith('articles', article.id)}
+      />
 
       {/* Quiet Footer */}
       <footer className="bg-[#0C2340] text-white border-t border-white/10">
