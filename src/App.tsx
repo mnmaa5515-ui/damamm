@@ -63,7 +63,10 @@ function parseHashRoute(): ViewMode {
   }
   if (hash.startsWith('#city/')) {
     const parts = hash.slice('#city/'.length).split('/');
-    const city = parts[0] === 'dammam' || parts[0] === 'khobar' ? parts[0] : null;
+    const city =
+      parts[0] === 'dammam' || parts[0] === 'khobar' || parts[0] === 'qatif'
+        ? parts[0]
+        : null;
     const slug = parts[1];
     if (city && slug) {
       return { type: 'city', city, slug };

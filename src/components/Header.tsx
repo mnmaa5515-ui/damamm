@@ -18,6 +18,7 @@ interface HeaderProps {
 
 const DAMMAM_PAGES = CITY_PAGES.filter((p) => p.city === 'dammam');
 const KHOBAR_PAGES = CITY_PAGES.filter((p) => p.city === 'khobar');
+const QATIF_PAGES = CITY_PAGES.filter((p) => p.city === 'qatif');
 
 export function Header({
   settings,
@@ -154,6 +155,7 @@ export function Header({
         >
           {renderDesktopDropdown('dammam', 'الدمام', DAMMAM_PAGES)}
           {renderDesktopDropdown('khobar', 'الخبر', KHOBAR_PAGES)}
+          {renderDesktopDropdown('qatif', 'القطيف', QATIF_PAGES)}
 
           <a
             href="#contact"
@@ -259,6 +261,41 @@ export function Header({
               {mobileExpandedCity === 'khobar' && (
                 <div className="pb-2 pr-4 flex flex-col gap-1">
                   {KHOBAR_PAGES.map((page) => (
+                    <button
+                      key={page.slug}
+                      type="button"
+                      onClick={() => handleOpenPage(page)}
+                      className="text-right py-2.5 px-3 text-sm text-[#475569] hover:text-[#0284C7] rounded-lg hover:bg-[#F0F9FF] cursor-pointer"
+                    >
+                      {page.navLabel}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Mobile Qatif Accordion */}
+            <div className="border-b border-[#F1F5F9]">
+              <button
+                type="button"
+                aria-expanded={mobileExpandedCity === 'qatif'}
+                onClick={() =>
+                  setMobileExpandedCity((curr) =>
+                    curr === 'qatif' ? null : 'qatif'
+                  )
+                }
+                className="w-full py-3 px-2 text-base font-medium text-[#0C2340] flex items-center justify-between cursor-pointer"
+              >
+                <span>القطيف</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#64748B] transition-transform duration-150 ${
+                    mobileExpandedCity === 'qatif' ? 'rotate-180 text-[#0284C7]' : ''
+                  }`}
+                />
+              </button>
+              {mobileExpandedCity === 'qatif' && (
+                <div className="pb-2 pr-4 flex flex-col gap-1">
+                  {QATIF_PAGES.map((page) => (
                     <button
                       key={page.slug}
                       type="button"

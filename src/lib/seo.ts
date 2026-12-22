@@ -212,6 +212,7 @@ export function applySiteSeoAndIntegrations(
     areaServed: [
       { '@type': 'City', name: 'الدمام' },
       { '@type': 'City', name: 'الخبر' },
+      { '@type': 'City', name: 'القطيف' },
     ],
     url: baseUrl,
     ...(absoluteImage ? { image: absoluteImage } : {}),

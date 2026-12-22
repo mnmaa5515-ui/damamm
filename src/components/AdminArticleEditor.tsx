@@ -15,9 +15,13 @@ const DAMMAM_CATEGORY_LABELS = CITY_PAGES.filter((p) => p.city === 'dammam').map
 const KHOBAR_CATEGORY_LABELS = CITY_PAGES.filter((p) => p.city === 'khobar').map(
   (p) => p.navLabel
 );
+const QATIF_CATEGORY_LABELS = CITY_PAGES.filter((p) => p.city === 'qatif').map(
+  (p) => p.navLabel
+);
 const ALL_KNOWN_CATEGORIES = new Set<string>([
   ...DAMMAM_CATEGORY_LABELS,
   ...KHOBAR_CATEGORY_LABELS,
+  ...QATIF_CATEGORY_LABELS,
 ]);
 
 export interface ArticleFormData {
@@ -239,12 +243,20 @@ export function AdminArticleEditor({
                     </option>
                   ))}
                 </optgroup>
+                <optgroup label="القطيف">
+                  {QATIF_CATEGORY_LABELS.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </optgroup>
                 {form.category && !ALL_KNOWN_CATEGORIES.has(form.category) && (
                   <option value={form.category}>{form.category}</option>
                 )}
               </select>
               {(DAMMAM_CATEGORY_LABELS.includes(form.category) ||
-                KHOBAR_CATEGORY_LABELS.includes(form.category)) && (
+                KHOBAR_CATEGORY_LABELS.includes(form.category) ||
+                QATIF_CATEGORY_LABELS.includes(form.category)) && (
                 <p className="mt-1.5 text-xs text-[#0284C7]">
                   سيظهر هذا المقال تلقائياً داخل صفحة «{form.category}» لدعم SEO.
                 </p>
