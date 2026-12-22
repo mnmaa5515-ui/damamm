@@ -199,8 +199,10 @@ export default function App() {
                 p.city === activeCityPage.city && p.slug !== activeCityPage.slug
             )}
             settings={settings}
+            articles={articles}
             onBackHome={navigateHome}
             onOpenCityPage={handleOpenCityPage}
+            onReadArticle={navigateToArticle}
           />
         ) : (
           <>

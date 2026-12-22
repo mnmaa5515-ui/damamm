@@ -3,11 +3,24 @@ import { ArrowRight, Check, Circle, Save } from 'lucide-react';
 import {
   ARTICLE_CATEGORIES,
   ArticleRecord,
+  CITY_PAGES,
   PRESET_IMAGES,
   SiteSettings,
 } from '../data/siteData';
 import { evaluateArticleSeo, isSafeAssetUrl } from '../lib/seo';
 import { sanitizeSlug } from '../lib/repository';
+
+const DAMMAM_CATEGORY_LABELS = CITY_PAGES.filter((p) => p.city === 'dammam').map(
+  (p) => p.navLabel
+);
+const KHOBAR_CATEGORY_LABELS = CITY_PAGES.filter((p) => p.city === 'khobar').map(
+  (p) => p.navLabel
+);
+const ALL_KNOWN_CATEGORIES = new Set<string>([
+  ...ARTICLE_CATEGORIES,
+  ...DAMMAM_CATEGORY_LABELS,
+  ...KHOBAR_CATEGORY_LABELS,
+]);
 
 export interface ArticleFormData {
   id: string;
@@ -214,12 +227,37 @@ export function AdminArticleEditor({
                 }
                 className="w-full h-11 px-3.5 text-sm rounded-lg border border-[#CBD5E1] bg-white text-[#0C2340]"
               >
-                {ARTICLE_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
+                <optgroup label="تصنيفات عامة">
+                  {ARTICLE_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="الدمام">
+                  {DAMMAM_CATEGORY_LABELS.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="الخبر">
+                  {KHOBAR_CATEGORY_LABELS.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </optgroup>
+                {form.category && !ALL_KNOWN_CATEGORIES.has(form.category) && (
+                  <option value={form.category}>{form.category}</option>
+                )}
               </select>
+              {(DAMMAM_CATEGORY_LABELS.includes(form.category) ||
+                KHOBAR_CATEGORY_LABELS.includes(form.category)) && (
+                <p className="mt-1.5 text-xs text-[#0284C7]">
+                  سيظهر هذا المقال تلقائياً داخل صفحة «{form.category}» لدعم SEO.
+                </p>
+              )}
             </div>
           </div>
 

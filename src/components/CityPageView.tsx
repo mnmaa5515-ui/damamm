@@ -1,29 +1,36 @@
 import { useEffect } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
+  ArticleRecord,
   CITIES,
   CityServicePage,
   SiteSettings,
 } from '../data/siteData';
+import { ResilientImage } from './ResilientImage';
 
 interface CityPageViewProps {
   page: CityServicePage;
   siblingPages: CityServicePage[];
   settings: SiteSettings;
+  articles: ArticleRecord[];
   onBackHome: () => void;
   onOpenCityPage: (page: CityServicePage) => void;
+  onReadArticle: (article: ArticleRecord) => void;
 }
 
 export function CityPageView({
   page,
   settings,
+  articles,
   onBackHome,
+  onReadArticle,
 }: CityPageViewProps) {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [page.city, page.slug]);
 
   const cityInfo = CITIES[page.city];
+  const matchedArticles = articles.filter((a) => a.category === page.navLabel);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 min-h-[55vh]">
@@ -44,6 +51,60 @@ export function CityPageView({
           {page.title}
         </h1>
       </div>
+
+      {matchedArticles.length > 0 && (
+        <section className="mt-12 grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {matchedArticles.map((article) => (
+            <article
+              key={article.id}
+              onClick={() => onReadArticle(article)}
+              className="group bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex flex-col justify-between transition-colors hover:border-[#0284C7] cursor-pointer"
+            >
+              <div>
+                {article.coverImage && (
+                  <div className="w-full h-48 overflow-hidden bg-[#EEF4FA]">
+                    <ResilientImage
+                      src={article.coverImage}
+                      alt={article.coverImageAlt || article.title}
+                      fallbackTitle={article.title}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                  </div>
+                )}
+
+                <div className="p-6">
+                  <p className="text-xs text-[#64748B] mb-2">
+                    {article.category} ·{' '}
+                    <span className="tabular-nums">
+                      {article.readTimeMinutes} دقائق قراءة
+                    </span>
+                    {article.createdAtLabel ? (
+                      <>
+                        {' '}
+                        · <span className="tabular-nums">{article.createdAtLabel}</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <h2 className="text-lg font-bold text-[#0C2340] leading-snug group-hover:text-[#0284C7] transition-colors">
+                    {article.title}
+                  </h2>
+                  <p className="mt-2.5 text-sm text-[#475569] leading-relaxed line-clamp-3">
+                    {article.excerpt}
+                  </p>
+                </div>
+              </div>
+
+              <div className="px-6 pb-6 pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-sm">
+                <span className="text-[#64748B] text-xs">{article.authorName}</span>
+                <span className="font-medium text-[#0284C7] inline-flex items-center gap-1 whitespace-nowrap">
+                  <span>اقرأ المقال</span>
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
     </div>
   );
 }
