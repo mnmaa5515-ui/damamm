@@ -4,6 +4,7 @@ import {
   CITY_PAGES,
   CityKey,
   CityServicePage,
+  SITE_LOGO,
   SiteSettings,
   buildWhatsappUrl,
 } from '../data/siteData';
@@ -135,17 +136,22 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-6">
         <a
           href="#top"
+          aria-label={settings.brandName}
           onClick={(e) => {
             e.preventDefault();
             setOpenDropdown(null);
             onNavigateHome();
           }}
-          className="font-[family-name:var(--font-display)] text-lg font-bold text-[#0C2340] whitespace-nowrap shrink-0 tracking-tight"
+          className="inline-flex items-center shrink-0 hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/30 rounded-lg"
         >
-          {settings.brandName}
+          <img
+            src={SITE_LOGO}
+            alt={settings.brandName}
+            className="h-14 sm:h-16 w-auto max-w-[190px] sm:max-w-[220px] object-contain block mix-blend-multiply"
+          />
         </a>
 
         <nav

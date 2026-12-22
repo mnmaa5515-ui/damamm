@@ -18,6 +18,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   FAQS,
   HERO_IMAGE,
+  SITE_LOGO,
   SiteSettings,
   TESTIMONIALS,
   WORK_STEPS,
@@ -26,7 +27,6 @@ import {
 } from './data/siteData';
 import { Header } from './components/Header';
 import { ResilientImage } from './components/ResilientImage';
-import { ArticlesSection } from './components/ArticlesSection';
 import { ArticleReader } from './components/ArticleReader';
 import { AdminDashboard } from './components/AdminDashboard';
 import { OneTimeSignup } from './components/OneTimeSignup';
@@ -296,19 +296,6 @@ export default function App() {
                   </div>
 
                   <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#475569]">
-                    {articles.length > 0 && (
-                      <>
-                        <a
-                          href="#articles"
-                          className="font-medium text-[#0284C7] hover:text-[#0369A1] transition-colors"
-                        >
-                          تصفح المقالات الإرشادية
-                        </a>
-                        <span aria-hidden="true" className="text-[#CBD5E1]">
-                          ·
-                        </span>
-                      </>
-                    )}
                     <a
                       href="#faq"
                       className="font-medium text-[#0C2340] hover:text-[#0284C7] transition-colors"
@@ -381,20 +368,6 @@ export default function App() {
                 </div>
               </div>
             </section>
-
-            {/* 2. Articles & SEO Blog Section (shown when published articles exist) */}
-            {articles.length > 0 && (
-              <div className="bg-[#F6F9FC] border-y border-[#E2E8F0]">
-                <ArticlesSection
-                  articles={articles}
-                  isAdmin={isAdmin}
-                  onReadArticle={navigateToArticle}
-                  onEditArticle={(article) =>
-                    navigateToAdminWith('articles', article.id)
-                  }
-                />
-              </div>
-            )}
 
             {/* 5. How We Work & Testimonials */}
             <section
@@ -589,10 +562,22 @@ export default function App() {
       <footer className="bg-[#0C2340] text-white border-t border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="grid md:grid-cols-12 gap-8 pb-10 border-b border-white/15">
-            <div className="md:col-span-5 space-y-3">
-              <p className="font-[family-name:var(--font-display)] text-xl font-bold">
-                {settings.brandName}
-              </p>
+            <div className="md:col-span-5 space-y-4">
+              <a
+                href="#top"
+                aria-label={settings.brandName}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateHome();
+                }}
+                className="inline-flex items-center bg-white rounded-xl px-3.5 py-2 w-fit shadow-sm hover:opacity-95 transition-opacity"
+              >
+                <img
+                  src={SITE_LOGO}
+                  alt={settings.brandName}
+                  className="h-14 w-auto max-w-[200px] object-contain block"
+                />
+              </a>
               <p className="text-sm text-white/75 leading-relaxed max-w-sm">
                 {settings.siteDescription}
               </p>
@@ -601,17 +586,6 @@ export default function App() {
             <div className="md:col-span-4 space-y-2.5 text-sm">
               <p className="font-bold text-white mb-3">روابط سريعة</p>
               <ul className="space-y-2 text-white/75">
-                {articles.length > 0 && (
-                  <li>
-                    <a
-                      href="#articles"
-                      onClick={() => route.type !== 'home' && navigateHome()}
-                      className="hover:text-white transition-colors"
-                    >
-                      المقالات الإرشادية
-                    </a>
-                  </li>
-                )}
                 <li>
                   <a
                     href="#faq"

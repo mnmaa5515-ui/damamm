@@ -130,7 +130,7 @@ export function ArticleReader({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#0284C7] hover:text-[#0369A1] cursor-pointer"
         >
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          <span>العودة إلى المقالات والرئيسية</span>
+          <span>العودة إلى الرئيسية</span>
         </button>
 
         {isAdmin && onEditArticle && (

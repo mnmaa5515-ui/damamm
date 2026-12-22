@@ -101,6 +101,7 @@ export interface FaqItem {
   answer: string;
 }
 
+export const SITE_LOGO = '/assets/aistudio/______02cb3a87.png';
 export const HERO_IMAGE = '/assets/aistudio/____________d42ab2b4.png';
 
 export const PRESET_IMAGES = [
