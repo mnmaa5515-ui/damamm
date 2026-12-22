@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
   ChevronDown,
   Clock,
   Lock,
   Mail,
   MessageCircle,
+  Pencil,
   Phone,
   ShieldCheck,
 } from 'lucide-react';
@@ -29,7 +31,12 @@ import { ArticleReader } from './components/ArticleReader';
 import { AdminDashboard } from './components/AdminDashboard';
 import { OneTimeSignup } from './components/OneTimeSignup';
 import { CityPageView } from './components/CityPageView';
-import { fetchPublishedArticles, fetchSiteSettings } from './lib/repository';
+import { auth } from './lib/firebase';
+import {
+  checkIsAdmin,
+  fetchPublishedArticles,
+  fetchSiteSettings,
+} from './lib/repository';
 import { applySiteSeoAndIntegrations, trackContactClick } from './lib/seo';
 
 type ViewMode =
@@ -78,6 +85,11 @@ export default function App() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [articles, setArticles] = useState<ArticleRecord[]>([]);
   const [openFaqId, setOpenFaqId] = useState<string>(FAQS[0].id);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminTarget, setAdminTarget] = useState<{
+    tab?: 'articles' | 'settings' | 'google' | 'admins';
+    articleId?: string | null;
+  }>({});
 
   const loadPublicData = useCallback(async () => {
     const [loadedSettings, loadedArticles] = await Promise.all([
@@ -91,6 +103,22 @@ export default function App() {
   useEffect(() => {
     void loadPublicData();
   }, [loadPublicData]);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      if (!nextUser) {
+        setIsAdmin(false);
+        return;
+      }
+      const allowed = await checkIsAdmin(
+        nextUser.uid,
+        nextUser.email,
+        nextUser.emailVerified
+      );
+      setIsAdmin(allowed);
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     const onRouteChange = () => setRoute(parseHashRoute());
@@ -134,6 +162,17 @@ export default function App() {
   };
 
   const navigateToAdmin = () => {
+    setAdminTarget({});
+    window.history.pushState(null, '', '/#admin');
+    setRoute({ type: 'admin' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const navigateToAdminWith = (
+    tab: 'articles' | 'settings' | 'google' | 'admins',
+    articleId?: string | null
+  ) => {
+    setAdminTarget({ tab, articleId: articleId ?? null });
     window.history.pushState(null, '', '/#admin');
     setRoute({ type: 'admin' });
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -165,6 +204,8 @@ export default function App() {
     return (
       <AdminDashboard
         settings={settings}
+        initialTab={adminTarget.tab}
+        initialEditArticleId={adminTarget.articleId}
         onBackToSite={navigateHome}
         onSettingsUpdated={(next) => setSettings(next)}
         onArticlesUpdated={() => void loadPublicData()}
@@ -188,8 +229,12 @@ export default function App() {
             article={activeArticle}
             relatedArticles={articles.filter((a) => a.id !== activeArticle.id)}
             settings={settings}
+            isAdmin={isAdmin}
             onBack={navigateHome}
             onReadArticle={navigateToArticle}
+            onEditArticle={(article) =>
+              navigateToAdminWith('articles', article.id)
+            }
           />
         ) : route.type === 'city' && activeCityPage ? (
           <CityPageView
@@ -200,9 +245,13 @@ export default function App() {
             )}
             settings={settings}
             articles={articles}
+            isAdmin={isAdmin}
             onBackHome={navigateHome}
             onOpenCityPage={handleOpenCityPage}
             onReadArticle={navigateToArticle}
+            onEditArticle={(article) =>
+              navigateToAdminWith('articles', article.id)
+            }
           />
         ) : (
           <>
@@ -214,7 +263,7 @@ export default function App() {
                     خدمات نظافة متكاملة · {settings.coverageStatement}
                   </p>
                   <h1 className="text-[clamp(2.15rem,4vw,3.35rem)] font-bold text-[#0C2340] leading-[1.2] tracking-tight">
-                    شركة تنظيف بالدمام والخبر بمعايير فندقية
+                    شركة تنظيف بالدمام والخبر
                   </h1>
                   <p className="mt-5 text-base sm:text-lg text-[#475569] leading-[1.8] max-w-xl">
                     {settings.siteDescription}
@@ -263,24 +312,32 @@ export default function App() {
                     >
                       الأسئلة الشائعة
                     </a>
+                    {isAdmin && (
+                      <>
+                        <span aria-hidden="true" className="text-[#CBD5E1]">
+                          ·
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => navigateToAdminWith('settings')}
+                          className="inline-flex items-center gap-1.5 font-medium text-[#0284C7] hover:text-[#0369A1] transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>تعديل وصف الرئيسية</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                <div className="lg:col-span-7">
-                  <div className="relative h-72 sm:h-96 lg:h-full lg:min-h-[460px] w-full overflow-hidden rounded-2xl bg-[#F6F9FC]">
+                <div className="lg:col-span-7 flex items-center">
+                  <div className="w-full overflow-hidden rounded-2xl bg-[#F6F9FC] shadow-sm border border-[#E2E8F0]">
                     <ResilientImage
                       src={HERO_IMAGE}
-                      alt="صالة فيلا حديثة في الخبر بعد التنظيف العميق وتلميع الرخام"
+                      alt="شركة تنظيف بالخبر والدمام - خدمات تنظيف المنازل والمجالس والسجاد والأرضيات والمكاتب"
                       fallbackTitle={settings.brandName}
-                      className="w-full h-full object-cover"
+                      className="w-full h-auto block object-contain"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#08182B]/45 via-transparent to-transparent pointer-events-none" />
-                    <div className="absolute bottom-5 right-5 left-5 sm:right-6 sm:left-auto bg-white/95 backdrop-blur-sm rounded-xl px-5 py-3.5 shadow-sm">
-                      <p className="text-xs text-[#64748B]">نطاق التغطية اليومي</p>
-                      <p className="text-sm font-bold text-[#0C2340] mt-0.5">
-                        36 حياً مخدوماً في الدمام والخبر فقط
-                      </p>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -327,7 +384,11 @@ export default function App() {
               <div className="bg-[#F6F9FC] border-y border-[#E2E8F0]">
                 <ArticlesSection
                   articles={articles}
+                  isAdmin={isAdmin}
                   onReadArticle={navigateToArticle}
+                  onEditArticle={(article) =>
+                    navigateToAdminWith('articles', article.id)
+                  }
                 />
               </div>
             )}

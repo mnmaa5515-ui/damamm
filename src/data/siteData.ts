@@ -101,12 +101,12 @@ export interface FaqItem {
   answer: string;
 }
 
-export const HERO_IMAGE = '/src/assets/images/hero_villa_cleaning_1797692487313.jpg';
+export const HERO_IMAGE = '/assets/aistudio/____________d42ab2b4.png';
 
 export const PRESET_IMAGES = [
   {
-    label: 'صالة فيلا نظيفة (رئيسية)',
-    url: '/src/assets/images/hero_villa_cleaning_1797692487313.jpg',
+    label: 'صورة الصفحة الرئيسية (الدمام والخبر)',
+    url: '/assets/aistudio/____________d42ab2b4.png',
   },
 ];
 

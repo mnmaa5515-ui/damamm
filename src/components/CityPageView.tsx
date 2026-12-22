@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pencil } from 'lucide-react';
 import {
   ArticleRecord,
   CITIES,
@@ -13,17 +13,21 @@ interface CityPageViewProps {
   siblingPages: CityServicePage[];
   settings: SiteSettings;
   articles: ArticleRecord[];
+  isAdmin?: boolean;
   onBackHome: () => void;
   onOpenCityPage: (page: CityServicePage) => void;
   onReadArticle: (article: ArticleRecord) => void;
+  onEditArticle?: (article: ArticleRecord) => void;
 }
 
 export function CityPageView({
   page,
   settings,
   articles,
+  isAdmin = false,
   onBackHome,
   onReadArticle,
+  onEditArticle,
 }: CityPageViewProps) {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -94,12 +98,29 @@ export function CityPageView({
                 </div>
               </div>
 
-              <div className="px-6 pb-6 pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-sm">
-                <span className="text-[#64748B] text-xs">{article.authorName}</span>
-                <span className="font-medium text-[#0284C7] inline-flex items-center gap-1 whitespace-nowrap">
-                  <span>اقرأ المقال</span>
-                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <div className="px-6 pb-6 pt-3 border-t border-[#F1F5F9] flex items-center justify-between gap-3 text-sm">
+                <span className="text-[#64748B] text-xs truncate">
+                  {article.authorName}
                 </span>
+                <div className="flex items-center gap-3 shrink-0">
+                  {isAdmin && onEditArticle && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditArticle(article);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#CBD5E1] text-xs font-medium text-[#0C2340] hover:border-[#0284C7] hover:text-[#0284C7] bg-white transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" aria-hidden="true" />
+                      <span>تعديل</span>
+                    </button>
+                  )}
+                  <span className="font-medium text-[#0284C7] inline-flex items-center gap-1 whitespace-nowrap">
+                    <span>اقرأ المقال</span>
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                </div>
               </div>
             </article>
           ))}

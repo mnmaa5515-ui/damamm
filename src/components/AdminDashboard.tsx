@@ -64,6 +64,8 @@ type DashboardTab = 'articles' | 'settings' | 'google' | 'admins';
 
 interface AdminDashboardProps {
   settings: SiteSettings;
+  initialTab?: DashboardTab;
+  initialEditArticleId?: string | null;
   onBackToSite: () => void;
   onSettingsUpdated: (next: SiteSettings) => void;
   onArticlesUpdated: () => void;
@@ -95,6 +97,8 @@ function mapFirebaseAuthError(err: unknown): string {
 
 export function AdminDashboard({
   settings,
+  initialTab = 'articles',
+  initialEditArticleId = null,
   onBackToSite,
   onSettingsUpdated,
   onArticlesUpdated,
@@ -112,9 +116,10 @@ export function AdminDashboard({
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
 
-  const [tab, setTab] = useState<DashboardTab>('articles');
+  const [tab, setTab] = useState<DashboardTab>(initialTab);
   const [articles, setArticles] = useState<ArticleRecord[]>([]);
   const [loadingArticles, setLoadingArticles] = useState(false);
+  const [openedInitialArticle, setOpenedInitialArticle] = useState(false);
   const [editingArticle, setEditingArticle] = useState<{
     data: ArticleFormData;
     isNew: boolean;
@@ -191,6 +196,34 @@ export function AdminDashboard({
       void loadAdmins();
     }
   }, [isAdmin, loadArticles, loadAdmins]);
+
+  useEffect(() => {
+    if (
+      !isAdmin ||
+      !user ||
+      !initialEditArticleId ||
+      openedInitialArticle ||
+      articles.length === 0
+    ) {
+      return;
+    }
+    const target = articles.find((a) => a.id === initialEditArticleId);
+    if (target) {
+      setTab('articles');
+      setEditingArticle({
+        isNew: false,
+        data: articleToFormData(target, user.uid, settings.brandName),
+      });
+      setOpenedInitialArticle(true);
+    }
+  }, [
+    isAdmin,
+    user,
+    initialEditArticleId,
+    openedInitialArticle,
+    articles,
+    settings.brandName,
+  ]);
 
   const handleEmailPasswordSignIn = async (e: FormEvent) => {
     e.preventDefault();

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowRight, Clock, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, Clock, MessageCircle, Pencil, Phone } from 'lucide-react';
 import {
   ArticleRecord,
   SiteSettings,
@@ -13,8 +13,10 @@ interface ArticleReaderProps {
   article: ArticleRecord;
   relatedArticles: ArticleRecord[];
   settings: SiteSettings;
+  isAdmin?: boolean;
   onBack: () => void;
   onReadArticle: (article: ArticleRecord) => void;
+  onEditArticle?: (article: ArticleRecord) => void;
 }
 
 function renderSafeMarkdownBlocks(content: string) {
@@ -104,8 +106,10 @@ export function ArticleReader({
   article,
   relatedArticles,
   settings,
+  isAdmin = false,
   onBack,
   onReadArticle,
+  onEditArticle,
 }: ArticleReaderProps) {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -119,14 +123,27 @@ export function ArticleReader({
 
   return (
     <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm font-medium text-[#0284C7] hover:text-[#0369A1] mb-6 cursor-pointer"
-      >
-        <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        <span>العودة إلى المقالات والرئيسية</span>
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#0284C7] hover:text-[#0369A1] cursor-pointer"
+        >
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          <span>العودة إلى المقالات والرئيسية</span>
+        </button>
+
+        {isAdmin && onEditArticle && (
+          <button
+            type="button"
+            onClick={() => onEditArticle(article)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CBD5E1] text-xs font-medium text-[#0C2340] bg-white hover:border-[#0284C7] hover:text-[#0284C7] transition-colors cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>تعديل المقال</span>
+          </button>
+        )}
+      </div>
 
       <header className="space-y-4 mb-8">
         <p className="text-xs sm:text-sm text-[#64748B] flex flex-wrap items-center gap-2">
