@@ -1,7 +1,6 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { ArrowRight, Check, Circle, Save } from 'lucide-react';
 import {
-  ARTICLE_CATEGORIES,
   ArticleRecord,
   CITY_PAGES,
   PRESET_IMAGES,
@@ -17,7 +16,6 @@ const KHOBAR_CATEGORY_LABELS = CITY_PAGES.filter((p) => p.city === 'khobar').map
   (p) => p.navLabel
 );
 const ALL_KNOWN_CATEGORIES = new Set<string>([
-  ...ARTICLE_CATEGORIES,
   ...DAMMAM_CATEGORY_LABELS,
   ...KHOBAR_CATEGORY_LABELS,
 ]);
@@ -227,13 +225,6 @@ export function AdminArticleEditor({
                 }
                 className="w-full h-11 px-3.5 text-sm rounded-lg border border-[#CBD5E1] bg-white text-[#0C2340]"
               >
-                <optgroup label="تصنيفات عامة">
-                  {ARTICLE_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </optgroup>
                 <optgroup label="الدمام">
                   {DAMMAM_CATEGORY_LABELS.map((cat) => (
                     <option key={cat} value={cat}>
@@ -591,7 +582,7 @@ export function articleToFormData(
       slug: '',
       excerpt: '',
       content: '',
-      category: ARTICLE_CATEGORIES[0],
+      category: DAMMAM_CATEGORY_LABELS[0],
       authorName: `فريق ${defaultBrand}`,
       coverImage: '',
       coverImageAlt: '',

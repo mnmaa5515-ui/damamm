@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Pencil, Search } from 'lucide-react';
-import { ARTICLE_CATEGORIES, ArticleRecord } from '../data/siteData';
+import { ArticleRecord } from '../data/siteData';
 import { ResilientImage } from './ResilientImage';
 
 interface ArticlesSectionProps {
@@ -16,32 +16,19 @@ export function ArticlesSection({
   onReadArticle,
   onEditArticle,
 }: ArticlesSectionProps) {
-  const [selectedCategory, setSelectedCategory] = useState<string>('الكل');
   const [searchQuery, setSearchQuery] = useState<string>('');
-
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>(ARTICLE_CATEGORIES);
-    articles.forEach((a) => {
-      if (a.category) set.add(a.category);
-    });
-    return ['الكل', ...Array.from(set)];
-  }, [articles]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return articles.filter((a) => {
-      const catMatch =
-        selectedCategory === 'الكل' || a.category === selectedCategory;
-      if (!catMatch) return false;
-      if (!q) return true;
-      return (
+    if (!q) return articles;
+    return articles.filter(
+      (a) =>
         a.title.toLowerCase().includes(q) ||
         a.excerpt.toLowerCase().includes(q) ||
         a.focusKeyword.toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q)
-      );
-    });
-  }, [articles, selectedCategory, searchQuery]);
+    );
+  }, [articles, searchQuery]);
 
   return (
     <section
@@ -78,45 +65,19 @@ export function ArticlesSection({
         </div>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="تصنيف المقالات"
-        className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-lg overflow-x-auto max-w-full mb-8 w-fit"
-      >
-        {availableCategories.map((cat) => {
-          const active = selectedCategory === cat;
-          return (
-            <button
-              key={cat}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                active
-                  ? 'bg-white text-[#0C2340] shadow-xs'
-                  : 'text-[#475569] hover:text-[#0C2340]'
-              }`}
-            >
-              {cat}
-            </button>
-          );
-        })}
-      </div>
-
       {filtered.length === 0 ? (
         <div className="bg-[#F6F9FC] border border-[#E2E8F0] rounded-xl p-10 text-center">
           <p className="text-base font-bold text-[#0C2340]">
             لا توجد مقالات مطابقة للبحث
           </p>
           <p className="text-sm text-[#64748B] mt-2">
-            جرب اختيار تصنيف مختلف أو مسح كلمة البحث.
+            جرب مسح كلمة البحث أو استخدام كلمة مختلفة.
           </p>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((article, idx) => {
-            const isLead = idx === 0 && selectedCategory === 'الكل' && !searchQuery;
+            const isLead = idx === 0 && !searchQuery;
             return (
               <article
                 key={article.id}
