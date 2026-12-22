@@ -370,6 +370,15 @@ export default function App() {
               </div>
             </section>
 
+            <LatestArticlesSection
+              articles={articles}
+              isAdmin={isAdmin}
+              onReadArticle={navigateToArticle}
+              onEditArticle={(article) =>
+                navigateToAdminWith('articles', article.id)
+              }
+            />
+
             {/* 5. How We Work & Testimonials */}
             <section
               id="work"
@@ -558,13 +567,6 @@ export default function App() {
           </>
         )}
       </main>
-
-      <LatestArticlesSection
-        articles={articles}
-        isAdmin={isAdmin}
-        onReadArticle={navigateToArticle}
-        onEditArticle={(article) => navigateToAdminWith('articles', article.id)}
-      />
 
       {/* Quiet Footer */}
       <footer className="bg-[#0C2340] text-white border-t border-white/10">

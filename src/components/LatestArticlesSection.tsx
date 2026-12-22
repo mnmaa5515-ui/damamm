@@ -20,7 +20,7 @@ export function LatestArticlesSection({
   return (
     <section
       aria-labelledby="latest-articles-heading"
-      className="bg-[#F6F9FC] border-t border-[#E2E8F0] py-14 sm:py-16"
+      className="bg-[#F6F9FC] border-y border-[#E2E8F0] py-14 sm:py-16"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
